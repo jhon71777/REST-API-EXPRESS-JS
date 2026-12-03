@@ -1,92 +1,58 @@
-import { Request, Response, NextFunction } from 'express';
-import { ICreateLoanDTO } from '../dtos/loan.dto';
+import { NextFunction, Request, Response } from 'express';
+import { DomainError } from '../errors/domain.error';
+import { LoanSearch } from '../repositories/loan.repository';
+import { isBigIntId, isRecord, isUuid } from '../validation/input';
 
-const isUuid = (value: unknown): value is string =>
-  typeof value === 'string' &&
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+const bodyFields = new Set(['roomId', 'instructorId', 'numeroPc']);
 
-const isCreateLoanDTO = (value: unknown): value is ICreateLoanDTO => {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    return false;
-  }
-
-  const loan = value as Record<string, unknown>;
-  const allowedFields = new Set([
-    'roomId',
-    'instructorId',
-    'guardaId',
-    'numeroPc'
-  ]);
-  return (
-    Object.keys(loan).every((key) => allowedFields.has(key)) &&
-    isUuid(loan.roomId) &&
-    isUuid(loan.instructorId) &&
-    isUuid(loan.guardaId) &&
-    typeof loan.numeroPc === 'number' &&
-    Number.isInteger(loan.numeroPc)
-  );
-};
-
-export const validateLoanPayload = (
-  req: Request,
-  res: Response,
-  next: NextFunction
-): void => {
+export const validateLoanPayload = (req: Request, _res: Response, next: NextFunction): void => {
   const body: unknown = req.body;
-
-  if (!isCreateLoanDTO(body)) {
-    res.status(400).json({
-      success: false,
-      error: 'Datos del préstamo inválidos.'
-    });
-    return;
+  if (!isRecord(body) || !Object.keys(body).every((key) => bodyFields.has(key)) ||
+      !isUuid(body.roomId) || !isUuid(body.instructorId) || !Number.isInteger(body.numeroPc)) {
+    throw new DomainError('VALIDATION_ERROR', 'Envía los UUID de roomId e instructorId y numeroPc como entero.');
   }
-
   next();
 };
 
-export const validateLoanIdParameter = (
-  req: Request<{ id: string }>,
-  res: Response,
-  next: NextFunction
-): void => {
-  const { id } = req.params;
-  const isPositiveBigInt =
-    /^[1-9]\d*$/.test(id) &&
-    id.length <= 19 &&
-    BigInt(id) <= 9223372036854775807n;
-
-  if (!isPositiveBigInt) {
-    res.status(400).json({
-      success: false,
-      code: 'VALIDATION_ERROR',
-      error: 'El identificador del préstamo debe ser un entero positivo.'
-    });
-    return;
+export const validateLoanIdParameter = (req: Request<{ id: string }>, _res: Response, next: NextFunction): void => {
+  if (!isBigIntId(req.params.id)) {
+    throw new DomainError('VALIDATION_ERROR', 'El identificador del préstamo debe ser un entero positivo válido.');
   }
-
   next();
 };
 
-export const validateLoanSearchQuery = (
-  req: Request,
-  res: Response,
-  next: NextFunction
-): void => {
-  const { roomId } = req.query;
-  const isUuid =
-    roomId === undefined ||
-    (typeof roomId === 'string' &&
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(roomId));
+const readDate = (value: unknown, name: string): Date | undefined => {
+  if (value === undefined) return undefined;
+  if (typeof value !== 'string' || !/^[1-9][0-9]{3}-[0-9]{2}-[0-9]{2}$/.test(value)) {
+    throw new DomainError('VALIDATION_ERROR', `${name} debe tener formato YYYY-MM-DD.`);
+  }
+  const date = new Date(`${value}T00:00:00Z`);
+  if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
+    throw new DomainError('VALIDATION_ERROR', `${name} debe ser una fecha válida.`);
+  }
+  return date;
+};
 
-  if (!isUuid) {
-    res.status(400).json({
-      success: false,
-      code: 'VALIDATION_ERROR',
-      error: 'El filtro roomId debe ser un UUID válido.'
-    });
-    return;
+export const parseLoanSearch = (query: Request['query']): LoanSearch => {
+  const { roomId, room } = query;
+  if (roomId !== undefined && !isUuid(roomId)) {
+    throw new DomainError('VALIDATION_ERROR', 'El filtro roomId debe ser un UUID válido.');
+  }
+  if (room !== undefined && (typeof room !== 'string' || !room.trim() || room.length > 100 || roomId)) {
+    throw new DomainError('VALIDATION_ERROR', 'El filtro room debe ser un nombre o número de sala y se usa sin roomId.');
   }
 
-  next();
+  const startDate = readDate(query.startDate, 'startDate');
+  const endDate = readDate(query.endDate, 'endDate');
+  if (startDate && endDate && startDate > endDate) {
+    throw new DomainError('VALIDATION_ERROR', 'startDate debe ser anterior o igual a endDate.');
+  }
+  if (endDate) endDate.setUTCDate(endDate.getUTCDate() + 1);
+  const roomName = room?.trim();
+  return {
+    roomId: roomId?.toLowerCase(),
+    roomName: roomName && /^[0-9]+$/.test(roomName) ? `Sala ${roomName}` : roomName,
+    startDate,
+    endDateExclusive: endDate
+  };
 };

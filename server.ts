@@ -1,5 +1,6 @@
 import 'dotenv/config'; // Forma recomendada en TS para reemplazar require('dotenv').config()
 import app from './src/app';
+import { getJwtSecret } from './src/auth/jwt';
 import { prisma } from './src/db/prisma';
 
 const port = Number(process.env.PORT ?? 5000);
@@ -16,6 +17,7 @@ const describeStartupError = (error: unknown): string => {
 };
 
 const startServer = async (): Promise<void> => {
+  getJwtSecret();
   await prisma.$connect();
   const server = app.listen(port, () => {
     console.log(`Servidor ControlLabs corriendo en http://localhost:${port}`);
@@ -52,7 +54,7 @@ const startServer = async (): Promise<void> => {
 
 void startServer().catch((error: unknown) => {
   console.error(
-    'No se pudo iniciar ControlLabs o conectar con PostgreSQL. Revisa PGHOST, PGPORT, PGDATABASE, PGUSER, PGPASSWORD y la disponibilidad del servidor.',
+    'No se pudo iniciar ControlLabs o conectar con PostgreSQL. Revisa JWT_SECRET, PGHOST, PGPORT, PGDATABASE, PGUSER, PGPASSWORD y la disponibilidad del servidor.',
     describeStartupError(error)
   );
   process.exitCode = 1;

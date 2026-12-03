@@ -54,10 +54,32 @@ export class PrismaLoanRepository implements LoanRepository {
 
   public async findAll(filters: LoanFilters = {}): Promise<Loan[]> {
     const loans = await this.database.loan.findMany({
-      where: filters.roomId ? { roomId: filters.roomId } : undefined,
+      where: {
+        roomId: filters.roomId,
+        instructorId: filters.instructorId,
+        guardaId: filters.guardaId,
+        room: filters.roomName ? { nombre: { equals: filters.roomName, mode: 'insensitive' } } : undefined,
+        createdAt: { gte: filters.startDate, lt: filters.endDateExclusive }
+      },
       orderBy: { createdAt: 'desc' }
     });
     return loans.map((loan) => this.toDomain(loan));
+  }
+
+  public async isActiveInstructor(id: string): Promise<boolean> {
+    const instructor = await this.database.user.findFirst({
+      where: { id, rol: 'INSTRUCTOR', activo: true },
+      select: { id: true }
+    });
+    return instructor !== null;
+  }
+
+  public async isOperationalRoom(id: string): Promise<boolean> {
+    const room = await this.database.room.findFirst({
+      where: { id, estado: 'OPERATIVO' },
+      select: { id: true }
+    });
+    return room !== null;
   }
 
   public async findById(id: string): Promise<Loan | null> {

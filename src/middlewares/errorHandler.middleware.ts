@@ -4,7 +4,9 @@ import { DomainError } from '../errors/domain.error';
 const domainErrorStatus: Record<DomainError['code'], number> = {
   VALIDATION_ERROR: 400,
   NOT_FOUND: 404,
-  CONFLICT: 409
+  CONFLICT: 409,
+  UNAUTHORIZED: 401,
+  FORBIDDEN: 403
 };
 
 export const globalErrorHandler = (
@@ -19,6 +21,7 @@ export const globalErrorHandler = (
   }
 
   if (err instanceof DomainError) {
+    if (err.code === 'UNAUTHORIZED') res.set('WWW-Authenticate', 'Bearer');
     res.status(domainErrorStatus[err.code]).json({
       success: false,
       code: err.code,
@@ -40,7 +43,7 @@ export const globalErrorHandler = (
     return;
   }
 
-  console.error(err);
+  console.error('Error de ControlLabs:', err instanceof Error ? err.name : 'Error desconocido');
   res.status(500).json({
     status: 'error',
     message: 'Error interno del servidor en ControlLabs',

@@ -1,58 +1,27 @@
-import { NextFunction, Request, Response } from 'express';
+import { Request, Response } from 'express';
 import { loanService } from '../container';
-import { ICreateLoanDTO } from '../dtos/loan.dto';
+import { ICreateLoanRequestDTO } from '../dtos/loan.dto';
+import { authenticatedUser } from '../middlewares/auth.middleware';
+import { parseLoanSearch } from '../middlewares/validateLoan.middleware';
 
 export class LoanController {
-  public static createLoan = async (
-    req: Request<Record<string, string>, unknown, ICreateLoanDTO>,
-    res: Response,
-    next: NextFunction
-  ): Promise<void> => {
-    try {
-      const loan = await loanService.createLoan(req.body);
-      res.status(201).json({ success: true, data: loan });
-    } catch (error) {
-      next(error);
-    }
-  };
+  public static async createLoan(req: Request<Record<string, string>, unknown, ICreateLoanRequestDTO>, res: Response): Promise<void> {
+    const loan = await loanService.createLoan(req.body, authenticatedUser(req).id);
+    res.status(201).json({ success: true, data: loan });
+  }
 
-  public static getLoansByFilter = async (
-    req: Request<Record<string, string>, unknown, unknown, { roomId?: string }>,
-    res: Response,
-    next: NextFunction
-  ): Promise<void> => {
-    try {
-      const { roomId } = req.query;
-      const loans = await loanService.getLoans({ roomId });
-      res.status(200).json({ success: true, data: loans });
-    } catch (error) {
-      next(error);
-    }
-  };
+  public static async getLoansByFilter(req: Request, res: Response): Promise<void> {
+    const loans = await loanService.getLoans(parseLoanSearch(req.query), authenticatedUser(req));
+    res.status(200).json({ success: true, data: loans });
+  }
 
-  public static getLoanById = async (
-    req: Request<{ id: string }>,
-    res: Response,
-    next: NextFunction
-  ): Promise<void> => {
-    try {
-      const loan = await loanService.getLoanDetail(req.params.id);
-      res.status(200).json({ success: true, data: loan });
-    } catch (error) {
-      next(error);
-    }
-  };
+  public static async getLoanById(req: Request<{ id: string }>, res: Response): Promise<void> {
+    const loan = await loanService.getLoanDetail(req.params.id, authenticatedUser(req));
+    res.status(200).json({ success: true, data: loan });
+  }
 
-  public static acceptLoanInventory = async (
-    req: Request<{ id: string }>,
-    res: Response,
-    next: NextFunction
-  ): Promise<void> => {
-    try {
-      const loan = await loanService.acceptLoan(req.params.id);
-      res.status(200).json({ success: true, data: loan });
-    } catch (error) {
-      next(error);
-    }
-  };
+  public static async acceptLoanInventory(req: Request<{ id: string }>, res: Response): Promise<void> {
+    const loan = await loanService.acceptLoan(req.params.id, authenticatedUser(req));
+    res.status(200).json({ success: true, data: loan });
+  }
 }

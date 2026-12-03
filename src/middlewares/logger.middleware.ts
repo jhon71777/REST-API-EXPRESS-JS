@@ -6,6 +6,6 @@ export const requestLogger = (
   next: NextFunction
 ): void => {
   const timestamp = new Date().toISOString();
-  console.log(`[AUDIT SENA] [${timestamp}] ${req.method} ${req.originalUrl}`);
+  console.log(`[AUDIT SENA] [${timestamp}] ${req.method} ${req.path}`);
   next();
 };

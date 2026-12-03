@@ -1,17 +1,14 @@
 import { Router } from 'express';
 import { LoanController } from '../controllers/loan.controller';
-import {
-  validateLoanIdParameter,
-  validateLoanPayload,
-  validateLoanSearchQuery
-} from '../middlewares/validateLoan.middleware';
+import { authenticate, authorize } from '../middlewares/auth.middleware';
+import { validateLoanIdParameter, validateLoanPayload } from '../middlewares/validateLoan.middleware';
 
 const router = Router();
 
-router.post('/', validateLoanPayload, LoanController.createLoan);
-router.get('/search', validateLoanSearchQuery, LoanController.getLoansByFilter);
+router.use(authenticate);
+router.get(['/', '/search', '/history'], LoanController.getLoansByFilter);
+router.post('/', authorize('GUARDA'), validateLoanPayload, LoanController.createLoan);
 router.get('/:id', validateLoanIdParameter, LoanController.getLoanById);
-router.put('/:id/accept', validateLoanIdParameter, LoanController.acceptLoanInventory);
-
+router.put('/:id/accept', authorize('INSTRUCTOR'), validateLoanIdParameter, LoanController.acceptLoanInventory);
 
 export default router;
