@@ -1,7 +1,9 @@
 import { Router } from 'express';
+import { authenticate, authorize } from '../middlewares/auth.middleware';
 import { UserController } from '../controllers/user.controller';
 
 const router = Router();
+router.use(authenticate, authorize('ADMIN'));
 
 router.get('/', UserController.getUsers);
 router.post('/', UserController.createUser);

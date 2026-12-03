@@ -4,11 +4,12 @@
   "description": "",
   "main": "dist/server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "npm run build && node --test tests/loan.service.test.cjs",
     "start": "node dist/server.js",
     "build": "tsc",
     "dev": "tsx watch server.ts",
-    "db:generate": "prisma generate"
+    "db:generate": "prisma generate",
+    "auth:set-password": "tsx scripts/set-user-password.ts"
   },
   "keywords": [],
   "type": "commonjs",

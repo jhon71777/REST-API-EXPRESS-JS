@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { Request, Response, NextFunction } from 'express';
 import { DomainError } from '../errors/domain.error';
 
@@ -18,6 +19,17 @@ export const globalErrorHandler = (
   if (res.headersSent) {
     next(err);
     return;
+  }
+
+  if (err instanceof Prisma.PrismaClientKnownRequestError) {
+    if (err.code === 'P2002') {
+      res.status(409).json({ success: false, code: 'CONFLICT', error: 'Ya existe un registro con esos datos únicos.' });
+      return;
+    }
+    if (err.code === 'P2003' || err.code === 'P2025') {
+      res.status(404).json({ success: false, code: 'NOT_FOUND', error: 'El registro solicitado o relacionado no existe.' });
+      return;
+    }
   }
 
   if (err instanceof DomainError) {

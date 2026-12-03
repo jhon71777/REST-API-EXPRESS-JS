@@ -20,7 +20,7 @@ CREATE TABLE users (
 
   nombre VARCHAR(150) NOT NULL,
 
-  rol VARCHAR(20) NOT NULL CHECK (rol IN ('ADMIN', 'GUARDA', 'INSTRUCTOR')),
+  rol VARCHAR(20) NOT NULL CHECK (rol IN ('ADMIN', 'GUARDA', 'INSTRUCTOR', 'ESTUDIANTE')),
 
   password_hash TEXT,
   activo BOOLEAN NOT NULL DEFAULT TRUE,
@@ -47,11 +47,12 @@ CREATE TABLE equipment (
 
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
 
+  nombre VARCHAR(100),
   placa_sena VARCHAR(50) NOT NULL UNIQUE,
 
   codigo_activo VARCHAR(100) NOT NULL UNIQUE,
 
-  tipo VARCHAR(50) NOT NULL CHECK (tipo IN ('COMPUTADOR', 'MOUSE', 'TECLADO', 'CARGADOR', 'TELEVISOR', 'CONTROL_TV')),
+  tipo VARCHAR(50) NOT NULL CHECK (tipo IN ('COMPUTADOR', 'MOUSE', 'TECLADO', 'CARGADOR', 'TELEVISOR', 'CONTROL_TV', 'OTRO')),
 
   room_id UUID NOT NULL REFERENCES rooms(id) ON DELETE RESTRICT,
 
@@ -87,17 +88,19 @@ CREATE TABLE incidents (
 
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
 
-  equipment_id UUID NOT NULL REFERENCES equipment(id) ON DELETE RESTRICT,
+  equipment_id UUID REFERENCES equipment(id) ON DELETE RESTRICT,
+  room_id UUID REFERENCES rooms(id) ON DELETE RESTRICT,
 
   reported_by UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
 
   descripcion TEXT NOT NULL,
 
-  prioridad VARCHAR(10) NOT NULL CHECK (prioridad IN ('BAJA', 'MEDIA', 'ALTA')),
+  prioridad VARCHAR(10) NOT NULL CHECK (prioridad IN ('BAJA', 'MEDIA', 'ALTA', 'CRITICA')),
 
   estado VARCHAR(16) NOT NULL DEFAULT 'PENDIENTE' CHECK (estado IN ('PENDIENTE', 'EN_PROCESO', 'RESUELTA')),
 
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CONSTRAINT incidents_resource_check CHECK (equipment_id IS NOT NULL OR room_id IS NOT NULL)
 
 );
 
