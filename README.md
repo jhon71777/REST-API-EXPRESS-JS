@@ -23,6 +23,7 @@ API de ControlLabs para administrar ambientes, equipos, usuarios, novedades y pr
    ```powershell
    npx prisma db execute --schema prisma/schema.prisma --file prisma/patches/add_user_password_hash.sql
    npx prisma db execute --schema prisma/schema.prisma --file prisma/patches/complete_catalogs.sql
+   npx prisma db execute --schema prisma/schema.prisma --file prisma/patches/add_google_identity.sql
    ```
 
 4. Ejecuta `npm run db:generate` para generar Prisma Client. Asigna las contraseñas de prueba con PowerShell 7. Usa una contraseña distinta por cuenta. Los valores se leen desde la entrada estándar y PostgreSQL guarda el hash bcrypt.
@@ -43,6 +44,7 @@ Todas las rutas de la tabla tienen el prefijo `/api/v1`.
 | --- | --- |
 | `GET /health`, `POST /auth/login` | Públicas |
 | `GET /auth/me` | Cualquier sesión activa |
+| `GET /auth/google`, `GET /auth/google/callback` | Inicio y retorno de Google OAuth cuando está configurado |
 | `GET /users`, `POST /users`, `GET /users/:id`, `PATCH /users/:id`, `DELETE /users/:id` | Administrador. Se puede filtrar por `?activo=true` o `?activo=false` |
 | `GET /ambientes`, `GET /equipos` | Cualquier sesión activa. Equipos admite `?ambienteId=<UUID>` |
 | `POST /ambientes`, `PATCH /ambientes/:id`, `POST /equipos`, `PATCH /equipos/:id` | Administrador |
@@ -57,11 +59,24 @@ Los perfiles `administrador` y `docente` del taller se corresponden con los role
 
 Los usuarios, ambientes y equipos usan UUID. Los préstamos y las novedades usan identificadores BIGINT representados como texto en el JSON. Los filtros de préstamos admiten `roomId` o `room`, y `startDate` y `endDate` en formato `YYYY-MM-DD`. El rango incluye todo el día final en UTC.
 
+## Demostración con Google
+
+1. En [Google Auth Platform](https://console.cloud.google.com/auth/overview), entra con una cuenta de Google y crea un proyecto para ControlLabs. En **Branding** y **Audience** configura la aplicación. Para una demo con Gmail, selecciona **External** y agrega tu correo como usuario de prueba.
+2. En **Clients** crea un cliente de tipo **Web application**. Registra exactamente `http://127.0.0.1:5000/api/v1/auth/google/callback` como URI de redirección autorizada.
+3. Completa `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` y `GOOGLE_REDIRECT_URI` en tu `.env`. Para Google Workspace configura `GOOGLE_WORKSPACE_DOMAIN` con el valor institucional que corresponda. Para la demo en tu equipo, escribe en `GOOGLE_TEST_EMAILS` las cuentas Gmail autorizadas, separadas por comas.
+4. Para una base ya creada, aplica `prisma/patches/add_google_identity.sql` y ejecuta `npm run db:generate`. Reinicia la API y abre `http://127.0.0.1:5000/api/v1/auth/google` en el navegador. Después de autenticarte, la API devuelve su JWT en JSON. Prueba `GET /api/v1/auth/me` con ese token en el encabezado Bearer.
+
+Una identidad nueva autorizada recibe el rol de instructor. Un usuario existente conserva el rol de su perfil activo. Para la demostración local, el correo debe estar incluido en Google Auth Platform y en `GOOGLE_TEST_EMAILS`. Los secretos se guardan en el `.env` local.
+
+El flujo estándar de las actividades de Postman usa correo y contraseña. Se puede ejecutar sin configurar Google.
+
 ## Práctica en Postman
 
 Importa la [colección](postman/ControlLabs.postman_collection.json) y el [entorno local](postman/ControlLabs.local.postman_environment.json). Selecciona el entorno y asigna `guardPassword` e `instructorPassword` con las contraseñas que creaste. Ejecuta la carpeta **Sesión 6 · Flujo principal**. Las peticiones guardan los tokens y los identificadores necesarios para el recorrido.
 
 Para la segunda carpeta, completa `adminPassword` y las credenciales de otra cuenta activa con perfil `docente`. Puedes crearla con `POST /api/v1/users` usando el token de administrador y los campos `nombre`, `email`, `password` y `rol`.
+
+Para la presentación, ejecuta primero el flujo principal y muestra las respuestas de creación (201), acceso denegado (403) y aceptación (200). En el historial de Git están las versiones de práctica con validación, repositorio en memoria y PostgreSQL.
 
 ## Bitácora por sesión
 
@@ -74,8 +89,6 @@ Para la segunda carpeta, completa `adminPassword` y las credenciales de otra cue
 | 5 | En el commit `82cc247`, el adaptador Prisma persiste en PostgreSQL. Se comprobó el identificador BIGINT, el filtro por ambiente y la actualización atómica del estado. |
 | 6 | Se verificaron login, rechazo de credenciales incorrectas y cuentas inactivas, tokens válidos y vencidos, restricciones por rol y pertenencia, y aceptación por el instructor asignado. |
 
-El inicio de sesión con Google OAuth figura en el backlog de la primera guía. La implementación de estas seis sesiones sigue el flujo de correo y contraseña definido en la guía de JWT y RBAC.
-
 La colección de Postman pasó las 17 peticiones y las 25 comprobaciones de Newman contra una base PostgreSQL de prueba.
 
-Ejecuta `npm test` para compilar y comprobar las regresiones del servicio de préstamos sin conectarte a PostgreSQL.
+Ejecuta `npm test` para compilar y comprobar las regresiones de préstamos y el protocolo OAuth con una identidad simulada. Esta suite funciona sin conectarse a PostgreSQL ni a Google.

@@ -46,4 +46,8 @@ export const verifyAccessToken = (token: string): AuthenticatedUser | null => {
   return { id: payload.sub, email: payload.email, rol: payload.rol };
 };
 
-export { TOKEN_LIFETIME_SECONDS };
+export const createAuthSession = (user: AuthenticatedUser) => ({
+  accessToken: createAccessToken(user),
+  expiresIn: TOKEN_LIFETIME_SECONDS,
+  user
+});

@@ -23,6 +23,7 @@ CREATE TABLE users (
   rol VARCHAR(20) NOT NULL CHECK (rol IN ('ADMIN', 'GUARDA', 'INSTRUCTOR', 'ESTUDIANTE')),
 
   password_hash TEXT,
+  google_subject VARCHAR(255) UNIQUE,
   activo BOOLEAN NOT NULL DEFAULT TRUE,
 
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()

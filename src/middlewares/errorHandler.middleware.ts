@@ -7,7 +7,8 @@ const domainErrorStatus: Record<DomainError['code'], number> = {
   NOT_FOUND: 404,
   CONFLICT: 409,
   UNAUTHORIZED: 401,
-  FORBIDDEN: 403
+  FORBIDDEN: 403,
+  SERVICE_UNAVAILABLE: 503
 };
 
 export const globalErrorHandler = (
